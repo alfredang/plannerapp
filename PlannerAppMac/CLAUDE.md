@@ -56,7 +56,7 @@ the workspace `memory/` folder.
   - Sharing another iOS view means adding it to the `PlannerAppMac` sources in `project.yml`.
 - `PRODUCT_NAME: Planner` → the app is `Planner.app`, binary `Contents/MacOS/Planner`.
 - Bundle id `com.tertiaryinfotech.plannerapp` (same as iOS), team `GU9WTSTX9M`, macOS 14+.
-- Mac overrides `CURRENT_PROJECT_VERSION` (currently "63") separately from the iOS base value;
+- Mac overrides `CURRENT_PROJECT_VERSION` (currently "65") separately from the iOS base value;
   `MARKETING_VERSION` is shared.
 - SwiftTerm is pinned `exactVersion: 1.11.2` — 1.12+ needs the Xcode Metal toolchain. Don't bump.
 
@@ -121,6 +121,16 @@ the workspace `memory/` folder.
   Goals and Ideas files through `ItemResearcher.add`, not `PlannerCommand`. **A launch on live
   data starts real research on any goal without a page:** for UI checks pass
   `-researchScript /nonexistent` (DEBUG), which turns it off.
+- `Views/ProjectBoardView.swift` + `Services/ProjectBoard.swift` — a project folder (a list under Projects with
+  no sub-folders, `PlannerList.isProjectFolder`) opens on an animated **Board** (Board | Items switch,
+  `projectPaneShowsItems`): KPI tiles, stage stepper, Gantt, kanban, important emails, folders and pages. Drawn as
+  HTML in a `WKWebView` from the folder's items (archived done to-dos fill Done) plus the agent's board file
+  `<workspace>/projects/*.json` (matched by `list` + optional `parent`, re-read every 15 s; schema in
+  `HermesBridge.agentsInstructions` ▸ Project boards). Client facts and emails stay in the workspace, never in
+  iCloud or this repo. Helm's `~/DigitalWorkforce/bin/project-boards.py` writes one per client project from the
+  Client Overview data; a file without `"generated"` is hand-made and wins. Clicks post `projectBoard` messages:
+  item ids open the item, folder paths open in Finder, `reports/` pages in the panel; web links go to the browser.
+  Test and preview: run line at the top of `scripts/test-project-board.swift`.
 - `Services/ATOStatus.swift` — folders under the `ATO PROJECTS` list are coloured by application
   status: successful green, ongoing brown, rejected red, none plain. Kept per Mac in UserDefaults by
   list id (no schema change, no client names in this public repo). Set from the folder's ATO Status
@@ -147,7 +157,8 @@ open build/mac-dev/Build/Products/Debug/Planner.app --args -debugSidebar calenda
   `updates`, `settings`), `-debugList <list name>`; `-appearanceMode light|dark|system` sets
   the AppStorage default via the argument domain.
 - Standalone tests (no simulator): run line is at the top of `scripts/test-capture-edits.swift`
-  and `scripts/test-follow-up-actions.swift`; `scripts/test-item-researcher.swift` covers research
+  and `scripts/test-follow-up-actions.swift`; `scripts/test-project-board.swift` (also writes the rendered boards for a
+  look); `scripts/test-item-researcher.swift` covers research
   with an in-memory store and a fake script. UI tests are iOS-only.
 - Store: non-sandboxed (sandbox removed so the panel can spawn agent CLIs), so SwiftData lives
   at `~/Library/Application Support/default.store`.

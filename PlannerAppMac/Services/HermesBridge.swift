@@ -837,6 +837,24 @@ enum HermesBridge {
     `[{"file":"2026-10-09-oracle.html","title":"Oracle CEO Review","agent":"Oracle","date":"2026-10-09","summary":"one line","url":"https://claude.ai/artifact/… (optional)"}]`.
     Planner's Browser tab lists them automatically; use `browse` to bring one up.
 
+    ## Project boards
+
+    Every project folder (a list under Projects with no sub-folders) opens on a visual board built
+    from its own items plus `projects/<name>.json` next to this file, if one names the folder:
+    `{"list":"ACME PTE LTD","parent":"SWDA ATO","title":"…","subtitle":"…","updated":"2026-11-30",
+    "updatedBy":"Helm","status":"one line","health":"on-track|waiting|action|at-risk|done|closed",
+    "waitingOn":"SWDA","next":{"date":"2026-12-04","text":"…"},"summary":"…",
+    "facts":[{"label":"paid","value":"S$10,000","detail":"15 Oct"}],
+    "stages":[{"name":"Review","date":"Now","state":"done|current|pending"}],
+    "timeline":[{"title":"…","lane":"us|client|external|milestone","start":"2026-10-12","end":"2026-10-15","detail":"…"}],
+    "board":[{"column":"next|waiting|confirm|done","title":"…","detail":"…","date":"25 Nov","icon":"📑"}],
+    "emails":[{"date":"2026-11-05 16:13","dir":"in|out","type":"client|reply|meet|gov|pay|inv|query","from":"…","subject":"…","detail":"…","url":"https://mail.google.com/…"}],
+    "emailNote":"…","folders":[{"label":"…","detail":"…","path":"/Users/…"|"url":"https://…"|"page":"reports/….html"}],
+    "sources":"…"}`. Every field is optional; `parent` tells apart two folders with the same name.
+    Client projects get theirs from `~/DigitalWorkforce/bin/project-boards.py` (run by
+    project-status.py): don't hand-edit a file marked `"generated"`. The board picks up a changed
+    file within 15 seconds.
+
     ## Verifying
 
     The helper prints each command's result, and the snapshot is refreshed right after —

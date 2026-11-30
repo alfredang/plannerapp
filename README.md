@@ -89,6 +89,12 @@ all synced across your iPhone and Mac through your personal iCloud, with full un
   To-Do and reminders, and "by 2027" sets the target date. Pages reach the iPhone through Updates, and a list's pages (a client overview, the All
   Client Projects board) are shown first when you open it on iPhone or iPad; tap one to read it.
   Needs the Digital Workforce agents on the Mac.
+- 🗂️ **Project boards (Mac)** — open a project folder under **Projects** and it shows an animated
+  board instead of a list: where the project stands (health, who it's waiting on, the next date),
+  a stage stepper, a Gantt timeline with today marked, a kanban of the work (Next, Waiting on
+  others, To confirm, Done), the important client emails with links to the threads, and buttons
+  for the project folders and pages. **Items** is one click away. It's built from the folder's own
+  to-dos, appointments and pages, plus what the project agent knows; that stays on the Mac.
 - 📁 **ATO folders show their status (Mac)** — folders under **ATO PROJECTS** are green for a
   successful application, brown for ongoing and red for rejected. Change one from its menu.
 - 🗂 **Your own lists and sub-lists** — create, rename, nest and delete lists ("Clients" ▸
@@ -255,6 +261,7 @@ PlannerAppMac/                          — macOS desktop edition (DMG)
 │               AppointmentAgent.swift  — Atlas answers appointment comments
 │               ItemResearcher.swift    — Nova researches goals and ideas into pages
 │               ATOStatus.swift         — ATO folder status: green, brown or red
+│               ProjectBoard.swift      — a project's board file (projects/*.json) and loader
 │               MeetingOpener.swift     — Join meeting opens a new browser window
 │               AgentRoster.swift       — the agents in ~/.claude/agents and what each owns
 │               FollowUpDigest.swift    — Critical and overdue to-dos for the follow-up digest
@@ -264,6 +271,7 @@ PlannerAppMac/                          — macOS desktop edition (DMG)
 └── Views/      MacRootView.swift       — sidebar: smart views + user lists + sync badge
                 MacPlannerPane.swift    — item list (Appointments by day) + capture bar
                 MacResearchPagesView.swift — Goals and Ideas shown as their rendered pages
+                ProjectBoardView.swift  — project board: stages, Gantt, kanban, emails
                 MacCalendarPane.swift   — month grid / list calendar with holidays
                 MacTerminalPanel.swift  — agent panel: Claude Code / Codex / Hermes /
                                           OpenClaw terminal tabs + browser tabs
@@ -281,7 +289,8 @@ PlannerAppUITests/                      — iOS UI tests (navigation, appointmen
 
 scripts/build-macos-dmg.sh              — Release build → signed, notarized DMG
 scripts/test-*.swift                    — standalone regression tests (capture-bar edits,
-                                          follow-up actions, goal and idea research)
+                                          follow-up actions, goal and idea research,
+                                          project boards)
 scripts/icon/make_icon.py               — draws the iOS + Mac app icons
 ```
 
@@ -303,7 +312,8 @@ xcodebuild test -project PlannerApp.xcodeproj -scheme PlannerApp \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 
 # Standalone regression tests (no simulator) — the run line is at the top of each file
-head -3 scripts/test-capture-edits.swift scripts/test-follow-up-actions.swift scripts/test-item-researcher.swift
+head -6 scripts/test-capture-edits.swift scripts/test-follow-up-actions.swift scripts/test-item-researcher.swift \
+  scripts/test-project-board.swift
 ```
 
 ### Enabling iCloud sync on a device

@@ -78,6 +78,26 @@ struct MacPlannerPane: View {
         return WorkspaceChartView.personPage(forList: list.name)
     }
 
+    /// A single project folder under Projects: it opens on its board (timeline, kanban, emails),
+    /// with the items one click away.
+    @AppStorage("projectPaneShowsItems") private var projectShowsItems = false
+    private var isProjectBoard: Bool {
+        guard !hasAgentView, let list = currentList else { return false }
+        return list.isProjectFolder
+    }
+
+    private var projectModeBar: some View {
+        Picker("View", selection: $projectShowsItems) {
+            Text("Board").tag(false)
+            Text("Items (\(items.count))").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(maxWidth: 240)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+    }
+
     private var hasAgentView: Bool {
         currentAgent != nil || isWorkforceGroup || isHumanWorkforce || isTrainers || personPage != nil
     }
@@ -377,12 +397,19 @@ struct MacPlannerPane: View {
             if hasAgentView && !isSearching {
                 agentModeBar
                 Divider()
+            } else if isProjectBoard && !isSearching {
+                projectModeBar
+                Divider()
             }
             if let agent = currentAgent, agentShowsChat && !isSearching {
                 MacAgentChatView(agent: agent).id(agent.id)
                     .frame(maxHeight: .infinity)
             } else if hasAgentView && !isSearching && !agentShowsItems {
                 agentContent
+                    .frame(maxHeight: .infinity)
+            } else if isProjectBoard && !isSearching && !projectShowsItems, let list = currentList {
+                ProjectBoardView(list: list, items: items, onOpenItem: { ItemPageViewer.open($0) })
+                    .id(list.id)
                     .frame(maxHeight: .infinity)
             } else if items.isEmpty {
                 emptyState
