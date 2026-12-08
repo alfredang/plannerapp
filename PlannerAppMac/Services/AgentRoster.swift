@@ -36,6 +36,13 @@ struct AgentProfile: Identifiable, Hashable {
         }
     }
 
+    /// Role code shown after the name on charts and headers ("Atlas CSO"); staff only.
+    var roleCode: String? { AgentRoster.roleCodes[id] }
+
+    /// "Atlas CSO": the name the owner sees. `displayName` stays the bare name, which is how
+    /// sidebar lists are matched to agents and how they're addressed in chat.
+    var fullName: String { roleCode.map { "\(displayName) \($0)" } ?? displayName }
+
     var initials: String {
         let words = displayName.split(separator: " ")
         return words.count > 1
@@ -49,6 +56,21 @@ struct AgentProfile: Identifiable, Hashable {
 /// org chart. Read-only — the `.md` files stay the single source of truth.
 enum AgentRoster {
     static let staffIDs = ["atlas", "mercury", "muse", "sage", "sentinel", "forge", "ledger", "oracle", "nova", "helm", "vesta"]
+
+    /// Each staff agent's role code, shown after its name (owner's choice, 8 Dec 2026).
+    static let roleCodes: [String: String] = [
+        "atlas": "CSO",      // Chief of Staff
+        "oracle": "CST",     // CEO Consultant & Chief Strategist
+        "nova": "CGO",       // Chief Growth Officer
+        "mercury": "SBD",    // Sales & Business Development Director
+        "muse": "CMO",       // Chief Marketing Officer
+        "sage": "CLO",       // Chief Learning Officer
+        "sentinel": "QCD",   // Quality & Compliance Director
+        "forge": "CTO",      // CIO/CTO
+        "ledger": "CFO",     // Chief Financial Officer
+        "helm": "PMO",       // Project Manager (PMO)
+        "vesta": "CHRO",     // People & HR Officer
+    ]
 
     /// One job an agent owns, from the "who owns what" table in COMPANY.md.
     struct Ownership: Hashable {

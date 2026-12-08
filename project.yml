@@ -90,7 +90,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: Planner
-        CURRENT_PROJECT_VERSION: "65"
+        CURRENT_PROJECT_VERSION: "66"
         PRODUCT_BUNDLE_IDENTIFIER: com.tertiaryinfotech.plannerapp
         INFOPLIST_FILE: PlannerAppMac/Info.plist
         CODE_SIGN_ENTITLEMENTS: PlannerAppMac/PlannerAppMac.entitlements

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Clicking an item in the Mac Planner list shows it in the panel's Browser tab: its own
+/// Clicking an item in the Mac Planner list shows it in Planner's page window: its own
 /// page when it has one (a client overview report, a web page), otherwise the item itself
 /// rendered as a tidy HTML page — title, details and notes with clickable links.
 /// Editing is the pencil button on the row (or Edit… in its menu).
@@ -27,11 +27,10 @@ enum ItemPageViewer {
         return !url.isFileURL || FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
-    /// Shows the panel with the Browser tab in front. Local pages may link to anything in
-    /// the workspace (e.g. an item page to its report).
+    /// Shows the page window. Local pages may link to anything in the workspace (e.g. an
+    /// item page to its report).
     static func show(_ url: URL) {
-        UserDefaults.standard.set(true, forKey: "hermesPanelVisible")
-        AgentPanelTabs.shared.currentBrowser.open(url, readAccess: url.isFileURL ? HermesBridge.workspaceURL : nil)
+        AgentBrowser.shared.open(url, readAccess: url.isFileURL ? HermesBridge.workspaceURL : nil)
     }
 
     // MARK: - Rendering

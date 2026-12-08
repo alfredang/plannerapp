@@ -56,7 +56,7 @@ the workspace `memory/` folder.
   - Sharing another iOS view means adding it to the `PlannerAppMac` sources in `project.yml`.
 - `PRODUCT_NAME: Planner` → the app is `Planner.app`, binary `Contents/MacOS/Planner`.
 - Bundle id `com.tertiaryinfotech.plannerapp` (same as iOS), team `GU9WTSTX9M`, macOS 14+.
-- Mac overrides `CURRENT_PROJECT_VERSION` (currently "65") separately from the iOS base value;
+- Mac overrides `CURRENT_PROJECT_VERSION` (currently "66") separately from the iOS base value;
   `MARKETING_VERSION` is shared.
 - SwiftTerm is pinned `exactVersion: 1.11.2` — 1.12+ needs the Xcode Metal toolchain. Don't bump.
 
@@ -66,11 +66,11 @@ the workspace `memory/` folder.
   ReportReply]`, `cloudKitDatabase: .automatic`, local/in-memory fallback. Starts
   `UpdatesSync` + `AppointmentAgent`; app delegate applies appearance and calls
   `HermesBridge.prepareWorkspace()`. Closing the window does not quit.
-- `Views/MacRootView.swift` — `NavigationSplitView`; sidebar sections in this order: Strategy (Updates —
-  the launch page — Goals, Ideas), Workforce (the Human Workforce and Trainers list trees, the Digital Workforce list
+- `Views/MacRootView.swift` — `NavigationSplitView`; sidebar sections in this order: Strategy (Updates,
+  Goals, Ideas), Workforce (the Human Workforce and Trainers list trees, the Digital Workforce list
   tree shown as "Agent Workforce" with its staff, Agent Jobs = `jobs`, and a "Hermes Agent" button —
   `HermesDesktop.open` activates/launches `com.nousresearch.hermes`), Schedule (Today, Appointments —
-  grouped by day, absorbed Upcoming — and Calendar), Projects (the Projects list's sub-lists one level
+  grouped by day, absorbed Upcoming — and Calendar, the launch page), Projects (the Projects list's sub-lists one level
   up; the folder itself has no row, its own items show in To-Do/Pages), Tasks (To-Do, Pinned), Content (Pages), Logs, My Lists (every other list
   tree), Browse (Archive), Support. Which roots get their own section: `projectsRoot` / `workforceRoots`
   (matched by name; data unchanged). Each section's drag-to-reorder maps its indices back onto the full
@@ -83,14 +83,19 @@ the workspace `memory/` folder.
   reads, so they never reach iCloud or the iPhone.
 - Panes: `MacPlannerPane` (items + capture bar; on Goals and Ideas the items area is
   `MacResearchPagesView`: one tab per item, the selected one's page rendered in the pane through an
-  embedded `AgentBrowser`, so Reply boxes work and links open in the panel), `MacCalendarPane`, `MacUpdatesPane`,
+  embedded `AgentBrowser`, so Reply boxes work and links open in the page window), `MacCalendarPane`, `MacUpdatesPane`,
   `MacSchedulePane` (workforce LaunchAgents `com.alfred.workforce.*`, Hermes/OpenClaw cron),
   `MacSettingsPane` (Settings scene, ⌘,), `MacAgentProfileView`/`MacAgentChatView`/
   `DigitalWorkforceArtifactView`.
 - `Views/MacTerminalPanel.swift` — right-hand agent panel (⌥⌘T, `hermesPanelVisible`):
   SwiftTerm tabs for `TerminalAgent` = claude / codex / hermes / openclaw (front tab in
-  `terminalAgent` AppStorage), all started at launch by `AgentPanelTabs.shared.startAll()`.
-  `MacBrowserPanel.swift` is the panel's Browser tab (reports in `<workspace>/reports/`).
+  `terminalAgent` AppStorage, default Claude Code). **One agent runs at a time:** `startSelected()` at launch starts
+  the front one; `selectTerminal` stops the active agent and resumes the chosen one. Models are
+  fixed per session: Claude Code `--model sonnet` (latest Sonnet), Codex `-m gpt-6.1-terra`
+  (`TerminalAgent.claudeModel` / `codexModel`). The panel has no browser: `MacBrowserPanel.swift`
+  is the separate page window (`PageWindow`, `AgentBrowser.shared`) where reports
+  (`<workspace>/reports/`), item pages and `planner://browse` open, with working Reply boxes;
+  web links clicked in a terminal open in the default browser.
 - `Services/HermesBridge.swift` — agent ⇄ SwiftData bridge in the workspace
   `~/Library/Application Support/Planner/Hermes/`: `planner-state.json` snapshot (rewritten
   on every data change), `AGENTS.md` (+ `CLAUDE.md` = `@AGENTS.md`), `planner-log.txt`,
@@ -142,6 +147,10 @@ the workspace `memory/` folder.
   `FollowUpDigest`: Telegram through Hermes if WhatsApp fails), `PowerSettings` (pmset wake schedule),
   `AppearanceController` (`appearanceMode`; ⇧⌘D toggle), `AgentRoster` (`~/.claude/agents`),
   `AgentChat` (`~/DigitalWorkforce/bin/chat-agent.py`).
+- Staff agents show as "Name ROLE" (Atlas CSO, Oracle CST, Nova CGO, Mercury SBD, Muse CMO, Sage CLO,
+  Sentinel QCD, Forge CTO, Ledger CFO, Helm PMO, Vesta CHRO): `AgentProfile.fullName` from
+  `AgentRoster.roleCodes`, display only. Lists stay named "Atlas" etc., because lists are matched to agents by
+  `displayName`; don't rename them.
 
 ## Build / run / test
 

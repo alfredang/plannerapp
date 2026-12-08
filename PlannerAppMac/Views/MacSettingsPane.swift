@@ -8,7 +8,7 @@ struct MacSettingsPane: View {
     @Environment(\.modelContext) private var context
     /// Count from the last backfill run, so the button reports what it did.
     @State private var backfilled: Int?
-    @AppStorage("terminalAgent") private var terminalAgentRaw = TerminalAgent.hermes.rawValue
+    @AppStorage("terminalAgent") private var terminalAgentRaw = TerminalAgent.claude.rawValue
     @AppStorage("hermesPanelVisible") private var hermesVisible = true
     /// Off by default — the agent archives instead of deleting, and cannot delete lists.
     @AppStorage(HermesBridge.allowsAgentDeletionKey) private var allowsAgentDeletion = false
@@ -100,7 +100,7 @@ struct MacSettingsPane: View {
                     }
                 }
                 .pickerStyle(.inline)
-                Text("The agent CLI must be on your PATH (e.g. ~/.local/bin). All four agents run from launch, each in its own tab with New Session and History buttons; + opens a browser tab. Shortcut: ⌥⌘T toggles the panel; drag its divider to resize.")
+                Text("The agent CLI must be on your PATH (e.g. ~/.local/bin). Only one agent runs at a time: the one in front starts at launch, and selecting another tab stops it and resumes the chosen agent. Each tab has New Session and History buttons. Claude Code runs the latest Sonnet, Codex the latest Terra. Pages open in their own window. Shortcut: ⌥⌘T toggles the panel; drag its divider to resize.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

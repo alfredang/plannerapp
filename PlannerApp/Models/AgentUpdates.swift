@@ -47,7 +47,7 @@ final class ReportReply {
 }
 
 /// The page script that puts a compact "💬 Reply" link under every card (`.item`) of a
-/// report. Shared by the Mac browser tab and the iPhone report viewer; both receive
+/// report. Shared by the Mac page window and the iPhone report viewer; both receive
 /// `{page, item, text}` on the `reply` message handler and call `__plShow(saved)` after load.
 enum ReportReplyScript {
     static let source = """

@@ -221,7 +221,7 @@ enum WorkforceArtifactHTML {
     private static func card(_ node: OrgNode, manager: String, jobs: [ScheduledJob],
                              owns: [String: [AgentRoster.Ownership]], lead: Bool) -> String {
         guard let agent = node.agent else { return "" }
-        let team = staff(of: node).compactMap { $0.agent?.displayName }
+        let team = staff(of: node).compactMap { $0.agent?.fullName }
         let when = schedule(agent, jobs: jobs, owns: owns)
         // The tag shows the agent's main slot: its daily run when it has one (Nova's 06:43 scan, not Fri).
         let slots = when.components(separatedBy: " · ")
@@ -234,7 +234,7 @@ enum WorkforceArtifactHTML {
             : "<div class=\"jdh\">Owns</div><ul>" + jobsOwned.map { "<li>\(escape($0.job))</li>" }.joined() + "</ul>"
         let leadsRow = team.isEmpty ? "" : "<div class=\"kv\"><span>Leads</span><b>\(escape(team.joined(separator: ", ")))</b></div>"
         return """
-        <details class="person\(lead ? " lead" : "")"><summary><span class="pn">\(escape(agent.displayName))</span><span></span>
+        <details class="person\(lead ? " lead" : "")"><summary><span class="pn">\(escape(agent.fullName))</span><span></span>
         <span class="pt">\(escape(agent.title))</span><span class="tags">\(tags)</span></summary>
         <div class="pd">
         <div class="kv"><span>Reports to</span><b>\(escape(manager))</b></div>\(leadsRow)
@@ -256,7 +256,7 @@ enum WorkforceArtifactHTML {
                 if let agent = child.agent, seen.insert(agent.id).inserted {
                     let jobsOwned = (owns[agent.id] ?? []).map(\.job)
                     let what = jobsOwned.isEmpty ? agent.title : jobsOwned.joined(separator: "; ")
-                    rows.append("<tr><td>\(escape(agent.displayName))</td><td>\(escape(agent.title))</td><td>\(escape(what))</td>"
+                    rows.append("<tr><td>\(escape(agent.fullName))</td><td>\(escape(agent.title))</td><td>\(escape(what))</td>"
                                 + "<td><span class=\"model\">\(escape(agent.modelName))</span></td><td>\(escape(manager))</td>"
                                 + "<td>\(escape(schedule(agent, jobs: jobs, owns: owns)))</td></tr>")
                 }

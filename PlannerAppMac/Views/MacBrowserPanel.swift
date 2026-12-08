@@ -2,27 +2,21 @@ import SwiftUI
 import AppKit
 import WebKit
 import UniformTypeIdentifiers
+import Combine
 
-/// One browser tab of the agent panel. `shared` is the first tab: it keeps the agents'
-/// reports list and is where the Updates pane opens reports; more tabs come from the panel's
-/// "+" menu and target="_blank" links (see `AgentPanelTabs`). All tabs share one cookie
-/// store, so a claude.ai sign-in works in every tab.
+/// Planner's page viewer. `shared` keeps the agents' reports list and shows pages (reports,
+/// item pages, `planner://browse`) in its own window (`PageWindow`), not in the agent panel.
+/// Embedded copies show a page inside a pane (Goals and Ideas). All share one cookie store, so
+/// a claude.ai sign-in works in each.
 @MainActor
 final class AgentBrowser: NSObject, ObservableObject, Identifiable, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     static let shared = AgentBrowser(isMain: true)
 
-    /// A new, empty browser tab.
-    static func makeTab() -> AgentBrowser { AgentBrowser(isMain: false) }
-
-    /// A browser for a page shown inside a pane rather than a panel tab (Goals and Ideas): same
-    /// rendering and Reply boxes, but it stays on its page, so links go to the panel instead.
+    /// A browser for a page shown inside a pane (Goals and Ideas): same rendering and Reply
+    /// boxes, but it stays on its page, so links open in the page window instead.
     static func makeEmbedded() -> AgentBrowser { AgentBrowser(isMain: false, isEmbedded: true) }
 
     let id = UUID()
-
-    /// Which tab the agent panel shows ("terminal" / "browser"). AppStorage-backed, so
-    /// `open(_:)` can bring the browser forward from anywhere.
-    nonisolated static let tabKey = "agentPanelTab"
 
     /// Where agents drop report pages, plus an optional `index.json` manifest (newest first).
     nonisolated static var reportsURL: URL { HermesBridge.workspaceURL.appendingPathComponent("reports", isDirectory: true) }
@@ -51,10 +45,10 @@ final class AgentBrowser: NSObject, ObservableObject, Identifiable, WKNavigation
     private var observations: [NSKeyValueObservation] = []
     private var folderWatch: DispatchSourceFileSystemObject?
 
-    /// Header title: the page's title, else its host or file name.
+    /// Window title: the page's title, else its host or file name.
     var tabTitle: String {
         if !pageTitle.isEmpty { return pageTitle }
-        guard hasPage, let url = webView.url else { return isMain ? "Browser" : "New Tab" }
+        guard hasPage, let url = webView.url else { return "Planner Pages" }
         return url.isFileURL ? url.lastPathComponent : (url.host ?? url.absoluteString)
     }
 
@@ -327,10 +321,10 @@ final class AgentBrowser: NSObject, ObservableObject, Identifiable, WKNavigation
 
     // MARK: - Opening
 
-    /// Opens a URL (web or file) in this tab and brings it forward. `readAccess` widens what
+    /// Opens a URL (web or file) and brings the page window forward. `readAccess` widens what
     /// a local page may load or link to (default: its own folder).
     func open(_ url: URL, readAccess: URL? = nil) {
-        if !isEmbedded { AgentPanelTabs.shared.selectBrowser(self) }
+        if !isEmbedded { PageWindow.show(self) }
         if url.isFileURL {
             // Agent reports are often HTML fragments with no <meta charset>; WebKit then
             // reads local files as Latin-1 and emoji/dashes turn into "ðŸ…" mojibake.
@@ -345,15 +339,6 @@ final class AgentBrowser: NSObject, ObservableObject, Identifiable, WKNavigation
         } else {
             webView.load(URLRequest(url: url))
         }
-    }
-
-    /// Empties the tab (closing the reports tab): no page, no address, back to the reports list.
-    func clear() {
-        webView.stopLoading()
-        webView.load(URLRequest(url: URL(string: "about:blank")!))
-        hasPage = false
-        pageTitle = ""
-        addressText = ""
     }
 
     func open(report: Report) {
@@ -452,8 +437,7 @@ final class AgentBrowser: NSObject, ObservableObject, Identifiable, WKNavigation
         // Same page (an #anchor): let WebKit scroll.
         if url.path == webView.url?.path, url.isFileURL { return .allow }
         if isEmbedded {
-            UserDefaults.standard.set(true, forKey: "hermesPanelVisible")
-            if !openOutside(url) { _ = AgentPanelTabs.shared.newBrowser(url) }
+            if !openOutside(url) { AgentBrowser.shared.open(url, readAccess: url.isFileURL ? HermesBridge.workspaceURL : nil) }
             return .cancel
         }
         guard url.isFileURL else { return .allow }
@@ -485,13 +469,13 @@ final class AgentBrowser: NSObject, ObservableObject, Identifiable, WKNavigation
     /// Sign-in popups (window.open), kept alive until they close themselves.
     private var popups: [NSWindow] = []
 
-    /// target="_blank" links (e.g. an artifact) open in a new browser tab. Script popups
+    /// target="_blank" links (e.g. an artifact) open in the page window. Script popups
     /// (Google / Microsoft sign-in) get a real window instead: the login hands its result
     /// back through `window.opener`, which a tab load would cut off.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard navigationAction.navigationType != .linkActivated else {
-            if let url = navigationAction.request.url, !openOutside(url) { AgentPanelTabs.shared.newBrowser(url) }
+            if let url = navigationAction.request.url, !openOutside(url) { AgentBrowser.shared.open(url) }
             return nil
         }
         let size = NSSize(width: windowFeatures.width?.doubleValue ?? 520, height: windowFeatures.height?.doubleValue ?? 680)
@@ -517,11 +501,11 @@ final class AgentBrowser: NSObject, ObservableObject, Identifiable, WKNavigation
     }
 }
 
-/// The Browser tab: a compact toolbar over the shared web view, with the agents' reports
-/// one click away.
+/// The page window's content: a compact toolbar over the shared web view, with the agents'
+/// reports one click away.
 struct MacBrowserPanel: View {
     @ObservedObject var browser: AgentBrowser
-    /// The first tab owns the reports list every tab's menu and new-tab page show.
+    /// The shared browser owns the reports list the menu and empty page show.
     @ObservedObject private var main = AgentBrowser.shared
 
     var body: some View {
@@ -533,7 +517,7 @@ struct MacBrowserPanel: View {
                 if !browser.hasPage { emptyState }
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))   // cover the terminal behind
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var toolbar: some View {
@@ -590,7 +574,7 @@ struct MacBrowserPanel: View {
                 Text("Reports")
                     .font(.headline)
                 if main.reports.isEmpty {
-                    Text("Reports your agents publish appear here. Links you click in the terminal open in this tab too.")
+                    Text("Reports your agents publish appear here. Report links you click in the agent panel open in this window too.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -622,7 +606,38 @@ private extension String {
     var nonEmpty: String? { isEmpty ? nil : self }
 }
 
-/// Hosts the shared WKWebView. The view outlives tab switches (it's owned by `AgentBrowser`).
+/// Page windows: one per non-embedded `AgentBrowser` (in practice only `shared`), created
+/// on first use and reused after closing. Replaces the agent panel's old Browser tab.
+@MainActor
+enum PageWindow {
+    private static var windows: [UUID: NSWindow] = [:]
+    private static var titleWatch: [UUID: AnyCancellable] = [:]
+
+    static func show(_ browser: AgentBrowser) {
+        let window = windows[browser.id] ?? make(for: browser)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    private static func make(for browser: AgentBrowser) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 780),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = NSHostingController(
+            rootView: MacBrowserPanel(browser: browser).frame(minWidth: 480, minHeight: 360))
+        window.setFrameAutosaveName("PlannerPageWindow")
+        if !window.setFrameUsingName("PlannerPageWindow") { window.center() }
+        window.title = browser.tabTitle
+        titleWatch[browser.id] = browser.$pageTitle.receive(on: RunLoop.main).sink { [weak window, weak browser] _ in
+            guard let window, let browser else { return }
+            window.title = browser.tabTitle
+        }
+        windows[browser.id] = window
+        return window
+    }
+}
+
+/// Hosts the shared WKWebView. The view outlives the window (it's owned by `AgentBrowser`).
 private struct BrowserWebView: NSViewRepresentable {
     let webView: WKWebView
     func makeNSView(context: Context) -> WKWebView { webView }

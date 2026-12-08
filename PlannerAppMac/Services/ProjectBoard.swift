@@ -52,7 +52,7 @@ struct ProjectBoardData: Codable, Equatable {
         var date: String?; var dir: String?; var type: String?; var from: String?
         var subject: String?; var detail: String?; var url: String?
     }
-    /// `path` opens in Finder; `url` opens in the browser; `page` (reports/…) opens in the panel.
+    /// `path` opens in Finder; `url` opens in the browser; `page` (reports/…) opens in the page window.
     struct Folder: Codable, Equatable {
         var label: String?; var detail: String?; var path: String?; var url: String?; var page: String?
     }

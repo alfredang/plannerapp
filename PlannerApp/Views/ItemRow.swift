@@ -219,7 +219,7 @@ struct ItemRow: View {
     }
     #endif
 
-    /// Mac: Planner's built-in browser (panel shown, Browser tab in front). iPhone: Safari.
+    /// Mac: Planner's page window. iPhone: Safari.
     private func openPage(_ url: URL) {
         #if os(macOS)
         ItemPageViewer.show(url)

@@ -105,7 +105,7 @@ enum OrgChartBuilder {
                 children.append(node(for: profile, list: nil, roster: roster, focus: focus, visited: visited))
             }
         }
-        return OrgNode(id: agent.id, name: agent.displayName, title: agent.title, initials: agent.initials,
+        return OrgNode(id: agent.id, name: agent.fullName, title: agent.title, initials: agent.initials,
                        agent: agent, listID: list?.id, isFocus: agent.id == focus, children: children)
     }
 
@@ -314,7 +314,7 @@ private struct AgentSummaryPopover: View {
             HStack(spacing: 10) {
                 Avatar(initials: agent.initials, key: agent.id, size: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(agent.displayName).font(.headline)
+                    Text(agent.fullName).font(.headline)
                     Text(agent.title).font(.caption).foregroundStyle(.secondary).lineLimit(3)
                 }
             }
@@ -460,7 +460,7 @@ struct AgentProfileView: View {
         HStack(alignment: .top, spacing: 14) {
             Avatar(initials: agent.initials, key: agent.id, size: 56)
             VStack(alignment: .leading, spacing: 4) {
-                Text(agent.displayName).font(.title.weight(.bold))
+                Text(agent.fullName).font(.title.weight(.bold))
                 Text(agent.title).font(.title3).foregroundStyle(.secondary)
                 Text("Reports to: \(managerName)").font(.callout.weight(.medium)).foregroundStyle(Theme.accent)
                 Text(directReports.isEmpty ? "Agents reporting to \(agent.displayName): None"

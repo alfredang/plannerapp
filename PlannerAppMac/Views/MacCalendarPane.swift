@@ -338,15 +338,14 @@ struct MacCalendarPane: View {
         .contextMenu { itemMenu(item) }
     }
 
-    /// Clicking a date shows that day's Morning Updates (or the day's newest report) in the
-    /// agent panel's Browser tab. Days with no report leave the browser alone.
+    /// Clicking a date shows that day's Morning Updates (or the day's newest report) in
+    /// Planner's page window. Days with no report leave it alone.
     private func showUpdates(for day: Date) {
         let key = day.formatted(.iso8601.year().month().day())
         let browser = AgentBrowser.shared
         browser.reloadReports()
         let reports = browser.reports.filter { $0.date == key }
         guard let report = reports.first(where: { $0.file.contains("oracle-updates") }) ?? reports.first else { return }
-        UserDefaults.standard.set(true, forKey: "hermesPanelVisible")
         browser.open(report: report)
     }
 

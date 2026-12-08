@@ -128,7 +128,7 @@ private struct ProjectBoardWebView: NSViewRepresentable {
             }
         }
 
-        /// A workspace page (reports/…) opens in the panel's Browser tab, like an item's page.
+        /// A workspace page (reports/…) opens in Planner's page window, like an item's page.
         private func openPage(_ page: String) {
             guard let url = PageLink.url(for: page, workspace: HermesBridge.workspaceURL) else { return }
             if url.isFileURL {

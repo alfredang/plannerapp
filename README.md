@@ -139,7 +139,7 @@ all synced across your iPhone and Mac through your personal iCloud, with full un
   across iPhone, iPad and Mac, with a live sync status, last-sync time and **Sync Now** in
   Settings, plus a refresh button on the iPhone Calendar and report pages and pull-to-refresh
   on the Planner, Calendar and Updates tabs. The Calendar shows when the phone last synced, so stale data is easy to spot.
-- 🖥 **macOS desktop edition** — a two-column Mac app that opens on **Updates**. The sidebar is grouped
+- 🖥 **macOS desktop edition** — a two-column Mac app that opens on the **Calendar**. The sidebar is grouped
   into sections: **Strategy** (Updates, Goals, Ideas), **Workforce** (Human Workforce, Trainers,
   Agent Workforce, Agent Jobs, Hermes Agent), **Schedule** (Today, Appointments, Calendar),
   **Projects** (each project folder), **Tasks** (To-Do, Pinned), **Content**
@@ -152,10 +152,10 @@ all synced across your iPhone and Mac through your personal iCloud, with full un
 - 🤖 **Agent terminal (Mac)** — a collapsible right-hand panel (⌥⌘T) embeds real terminals
   ([SwiftTerm](https://github.com/migueldeicaza/SwiftTerm)) with one tab per agent —
   **Claude Code, Codex, [Hermes Agent](https://hermes-agent.nousresearch.com) and OpenClaw**.
-  All four start when Planner launches and pick up their previous session, so restarting the
-  app (or an agent) doesn't lose the conversation; each tab has **New Session** and
-  **History** buttons. **+** opens extra browser tabs, and sign-in popups (Google, Microsoft)
-  open in their own window. Ask an agent in plain language —
+  One agent is active at a time: its tab lights up green and the others are grey. Selecting
+  another tab stops the active agent and resumes the chosen one's previous session, so nothing
+  is lost. Claude Code is the default and runs the latest Sonnet; Codex runs the latest Terra
+  model. Each tab has **New Session** and **History** buttons. Ask an agent in plain language —
   *"add buy milk tomorrow"*, *"move the n8n task to AI-LMS-TMS"*, *"mark it done"* — and it
   edits your planner through a local command bridge (a file inbox the open window answers),
   reading live state from an auto-maintained JSON snapshot. **The agent cannot delete your
@@ -173,8 +173,9 @@ all synced across your iPhone and Mac through your personal iCloud, with full un
 - 🧑‍💼 **Digital Workforce (Mac)** — each agent's profile, an org chart laid out like the Human
   Workforce chart (one column per lead, compact cards that expand to show what the agent owns, its
   schedule and model and a chat button; full-screen window; a who-owns-what table below), a chat with any agent, and an **Agent Jobs** view of every background job on the Mac
-  (the Digital Workforce scheduler, Hermes and OpenClaw cron, WhatsApp reminders). The agent panel
-  has a built-in **Browser** tab for reports and claude.ai artifacts.
+  (the Digital Workforce scheduler, Hermes and OpenClaw cron, WhatsApp reminders). Each agent shows
+  with its role, e.g. **Atlas CSO**, **Muse CMO**. Reports, item pages and claude.ai artifacts open
+  in Planner's own page window, where report Reply boxes work.
 - 👥 **Human Workforce and Trainers (Mac only)** — opening **Human Workforce** shows a horizontal
   staff and intern org chart, and **Trainers** a concise trainer directory (sorted by recent
   classes, with certification and skill tags and search). Every staff member, intern and trainer has
@@ -274,9 +275,9 @@ PlannerAppMac/                          — macOS desktop edition (DMG)
                 ProjectBoardView.swift  — project board: stages, Gantt, kanban, emails
                 MacCalendarPane.swift   — month grid / list calendar with holidays
                 MacTerminalPanel.swift  — agent panel: Claude Code / Codex / Hermes /
-                                          OpenClaw terminal tabs + browser tabs
+                                          OpenClaw tabs, one agent active at a time
                 VoiceNote.swift         — voice-note bar under the agent terminal
-                MacBrowserPanel.swift   — browser tabs (reports, replies, sign-in popups)
+                MacBrowserPanel.swift   — page window (reports, replies, sign-in popups)
                 MacUpdatesPane.swift    — Updates and Logs feeds, grouped by day
                 MacSchedulePane.swift   — every scheduled background job on this Mac
                 MacAgentProfileView.swift, MacAgentChatView.swift,

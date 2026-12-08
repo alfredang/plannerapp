@@ -9,6 +9,11 @@ enum TerminalAgent: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Session models for the panel (user's choice, 8 Dec 2026): the latest Sonnet for Claude
+    /// Code (alias, so it tracks new Sonnet releases) and the latest Terra for Codex.
+    static let claudeModel = "sonnet"
+    static let codexModel = "gpt-6.1-terra"
+
     var title: String {
         switch self {
         case .claude:   return "Claude Code"
@@ -33,8 +38,10 @@ enum TerminalAgent: String, CaseIterable, Identifiable {
     var arguments: String {
         switch self {
         // The user's choice (matches their shell alias): no per-command permission prompts.
-        case .claude:   return " --dangerously-skip-permissions"
-        case .codex:    return ""
+        // Model fixed for the panel's sessions: `sonnet` is Claude Code's alias for the latest
+        // Sonnet; Codex runs the latest Terra (GPT-6.1 Terra).
+        case .claude:   return " --dangerously-skip-permissions --model \(TerminalAgent.claudeModel)"
+        case .codex:    return " -m \(TerminalAgent.codexModel)"
         case .hermes:
             let skillInstalled = FileManager.default.fileExists(atPath: HermesBridge.hermesSkillURL.path)
             return skillInstalled ? " chat -s \(HermesBridge.hermesSkillName)" : " chat"
@@ -53,7 +60,7 @@ enum TerminalAgent: String, CaseIterable, Identifiable {
         case .codex:
             // `resume --last` is limited to this directory; check a session started here exists.
             return (#"find "$HOME/.codex/sessions" -name 'rollout-*.jsonl' 2>/dev/null | sort -r | head -200 | while read -r f; do head -n1 "$f" | grep -qF "\"cwd\":\"$PWD\"" && echo found && break; done | grep -q found"#,
-                    arguments + " resume --last")
+                    " resume --last -m \(TerminalAgent.codexModel)")
         case .hermes:
             // Hermes refuses `-s` on resume ("creation overrides are unsupported"), and a bare
             // `--continue` picks the newest session anywhere (e.g. the WhatsApp gateway's), so
@@ -82,10 +89,10 @@ enum TerminalAgent: String, CaseIterable, Identifiable {
     }
 }
 
-/// The agent panel's tabs: one per agent — all four started with the app and kept running —
-/// plus browser tabs. Terminal processes live here in `TerminalSession`s, not in the SwiftUI
-/// views, so hiding the panel or switching it between docked and overlay never restarts an
-/// agent.
+/// The agent panel's tabs: one per agent. Only the agent in front runs: selecting another tab
+/// stops the current one and starts (resumes) the chosen one, so one agent is active at a time.
+/// Terminal processes live here in `TerminalSession`s, not in the SwiftUI views, so hiding the
+/// panel or switching it between docked and overlay never restarts the agent.
 @MainActor
 final class AgentPanelTabs: ObservableObject {
     static let shared = AgentPanelTabs()
@@ -102,35 +109,25 @@ final class AgentPanelTabs: ObservableObject {
 
     @Published private(set) var terminals: [TerminalTab] = TerminalAgent.allCases.map { TerminalTab(agent: $0) }
     @Published private(set) var selectedTerminal: TerminalAgent =
-        TerminalAgent(rawValue: UserDefaults.standard.string(forKey: "terminalAgent") ?? "") ?? .hermes
-    /// The first browser tab is the reports browser (`AgentBrowser.shared`). It is never
-    /// destroyed — agents open their pages in it — but closing it hides its chip until the
-    /// next page opens there (see `sharedClosed`).
-    @Published private(set) var browsers: [AgentBrowser] = [AgentBrowser.shared]
-    @Published private(set) var selectedBrowser: UUID = AgentBrowser.shared.id
-    @Published private(set) var sharedClosed = false
+        TerminalAgent(rawValue: UserDefaults.standard.string(forKey: "terminalAgent") ?? "") ?? .claude
 
-    /// Browser tabs with a chip in the header.
-    var visibleBrowsers: [AgentBrowser] {
-        browsers.filter { !(sharedClosed && $0 === AgentBrowser.shared) }
-    }
-
-    /// Running terminals by agent.
+    /// The running terminal (at most one: the selected agent's).
     private var sessions: [TerminalAgent: TerminalSession] = [:]
 
-    /// The browser tab links open in: the one shown last.
-    var currentBrowser: AgentBrowser { browsers.first { $0.id == selectedBrowser } ?? AgentBrowser.shared }
     var currentTerminal: TerminalTab? { terminals.first { $0.agent == selectedTerminal } }
 
-    private func showKind(_ kind: String) { UserDefaults.standard.set(kind, forKey: AgentBrowser.tabKey) }
+    /// Whether the agent's process is running (only the selected one ever is).
+    func isRunning(_ agent: TerminalAgent) -> Bool { sessions[agent] != nil }
 
-    /// Starts every agent that isn't running yet — called at launch so all four are ready
-    /// (and keep listening) whether or not the panel is showing.
-    func startAll() {
-        for tab in terminals { _ = session(for: tab) }
+    /// Starts the agent in front — called at launch so it is ready whether or not the panel
+    /// is showing. The other agents stay stopped until selected.
+    func startSelected() {
+        guard let tab = currentTerminal else { return }
+        _ = session(for: tab)
     }
 
-    /// The tab's terminal, reused for as long as the tab's run lasts.
+    /// The tab's terminal, reused for as long as the tab's run lasts. Only the selected agent
+    /// gets one.
     func session(for tab: TerminalTab) -> TerminalSession {
         if let session = sessions[tab.agent], session.runID == tab.runID { return session }
         sessions[tab.agent]?.terminate()
@@ -146,7 +143,6 @@ final class AgentPanelTabs: ObservableObject {
     /// submits it (relaunching the agent first if it has stopped).
     func submitVoice(_ text: String) {
         UserDefaults.standard.set(true, forKey: "hermesPanelVisible")
-        showKind("terminal")
         let agent = selectedTerminal
         if terminals.first(where: { $0.agent == agent })?.exited == true { restart(agent, resume: true) }
         guard let tab = terminals.first(where: { $0.agent == agent }) else { return }
@@ -154,9 +150,26 @@ final class AgentPanelTabs: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { session.submitText(text) }
     }
 
+    /// Brings an agent to the front: the agent that was active is stopped (its conversation
+    /// is saved by the CLI and resumed next time it is selected), and this one starts.
     func selectTerminal(_ agent: TerminalAgent) {
+        guard agent != selectedTerminal else { return }
+        deactivate(selectedTerminal)
         selectedTerminal = agent
-        showKind("terminal")
+        if let index = terminals.firstIndex(where: { $0.agent == agent }), sessions[agent] == nil {
+            terminals[index].resume = true
+            terminals[index].exited = false
+            terminals[index].runID = UUID()
+        }
+    }
+
+    /// Stops an agent's process. Selecting it again resumes its last conversation.
+    private func deactivate(_ agent: TerminalAgent) {
+        sessions.removeValue(forKey: agent)?.terminate()
+        guard let index = terminals.firstIndex(where: { $0.agent == agent }) else { return }
+        terminals[index].exited = false
+        terminals[index].resume = true
+        terminals[index].runID = UUID()
     }
 
     /// Starts a fresh conversation in the agent on screen, using the agent's own command so
@@ -187,72 +200,27 @@ final class AgentPanelTabs: ObservableObject {
         guard let index = terminals.firstIndex(where: { $0.agent == agent }) else { return }
         terminals[index].exited = true
     }
-
-    // MARK: Browser tabs
-
-    @discardableResult
-    func newBrowser(_ url: URL? = nil) -> AgentBrowser {
-        let browser = AgentBrowser.makeTab()
-        browsers.append(browser)
-        if let url { browser.open(url) } else { selectBrowser(browser) }
-        return browser
-    }
-
-    func selectBrowser(_ browser: AgentBrowser) {
-        if browser === AgentBrowser.shared { sharedClosed = false }
-        selectedBrowser = browser.id
-        showKind("browser")
-    }
-
-    /// Closes a browser tab. The reports tab is blanked and hidden rather than destroyed;
-    /// closing the last tab showing returns the panel to the agent terminal.
-    func closeBrowser(_ browser: AgentBrowser) {
-        guard let index = visibleBrowsers.firstIndex(where: { $0 === browser }) else { return }
-        if browser === AgentBrowser.shared {
-            browser.clear()
-            sharedClosed = true
-        } else {
-            browser.webView.stopLoading()
-            browsers.removeAll { $0 === browser }
-        }
-        let remaining = visibleBrowsers
-        guard selectedBrowser == browser.id else { return }
-        if remaining.isEmpty {
-            selectedBrowser = AgentBrowser.shared.id
-            showKind("terminal")
-        } else {
-            selectedBrowser = remaining[min(index, remaining.count - 1)].id
-        }
-    }
-
-    /// Closes every browser tab except `browser`.
-    func closeOtherBrowsers(_ browser: AgentBrowser) {
-        for other in visibleBrowsers where other !== browser { closeBrowser(other) }
-        selectBrowser(browser)
-    }
 }
 
 /// The collapsible right-hand agent panel: a tab per agent — real pty-backed terminals
 /// (SwiftTerm) running Claude Code, Codex, Hermes and OpenClaw (see `TerminalAgent`) in the
-/// app's Hermes workspace — plus built-in browser tabs. Agents read `planner-state.json`
-/// and edit the todo list through the `planner://` command scheme (see `HermesBridge`).
-/// Falls back to a plain zsh if an agent's CLI isn't installed.
+/// app's Hermes workspace. Only the agent in front runs; the others are stopped until selected.
+/// Agents read `planner-state.json` and edit the todo list through the `planner://` command
+/// scheme (see `HermesBridge`). Falls back to a plain zsh if an agent's CLI isn't installed.
 struct MacTerminalPanel: View {
     @Binding var isVisible: Bool
 
     /// The agent in front at launch. Shared with the Settings pane via UserDefaults.
-    @AppStorage("terminalAgent") private var terminalAgentRaw = TerminalAgent.hermes.rawValue
+    @AppStorage("terminalAgent") private var terminalAgentRaw = TerminalAgent.claude.rawValue
 
-    private var agent: TerminalAgent { TerminalAgent(rawValue: terminalAgentRaw) ?? .hermes }
-
-    /// "terminal" or "browser" — which kind of tab is showing. Terminals stay alive (just
-    /// hidden) while a browser tab is showing.
-    @AppStorage(AgentBrowser.tabKey) private var tab = "terminal"
-    private var showsBrowser: Bool { tab == "browser" }
+    private var agent: TerminalAgent { TerminalAgent(rawValue: terminalAgentRaw) ?? .claude }
 
     @ObservedObject private var tabs = AgentPanelTabs.shared
 
     private var processExited: Bool { tabs.currentTerminal?.exited ?? false }
+
+    /// The active agent tab's colour: a green that stays readable on the light header.
+    static let activeGreen = SwiftUI.Color(red: 0.12, green: 0.58, blue: 0.30)
 
     /// Width of the scroller strip SwiftTerm reserves at its right edge (legacy style —
     /// must match `scrollerStyle` in SwiftTerm's MacTerminalView).
@@ -268,32 +236,22 @@ struct MacTerminalPanel: View {
                 // SwiftTerm reserves `scrollerWidth` inside its right edge (its columns are
                 // computed on width − scrollerWidth) and we hide that scroller — so push the
                 // dead strip past the panel edge (clipped below) to keep the visible left and
-                // right margins symmetric at 8pt.
-                ForEach(tabs.terminals) { terminal in
-                    let isSelected = terminal.agent == tabs.selectedTerminal
-                    TerminalHost(session: tabs.session(for: terminal), isActive: isSelected && !showsBrowser)
+                // right margins symmetric at 8pt. Only the selected agent has a terminal.
+                if let terminal = tabs.currentTerminal {
+                    TerminalHost(session: tabs.session(for: terminal), isActive: true)
                         .padding(.leading, 8)
                         .padding(.trailing, 8 - Self.scrollerInset)
                         .padding(.vertical, 6)
                         .id(terminal.runID)
-                        .opacity(isSelected ? 1 : 0)
-                        .allowsHitTesting(isSelected)
                 }
 
-                if processExited && !showsBrowser {
+                if processExited {
                     exitOverlay
-                }
-
-                if showsBrowser {
-                    MacBrowserPanel(browser: tabs.currentBrowser)
-                        .id(tabs.currentBrowser.id)
                 }
             }
             .clipped()
-            if !showsBrowser {
-                VoiceNoteBar(agentName: tabs.selectedTerminal.title)
-                footer
-            }
+            VoiceNoteBar(agentName: tabs.selectedTerminal.title)
+            footer
         }
         .background(Color(nsColor: .textBackgroundColor))
         // Settings changed the agent in front: show its tab.
@@ -305,49 +263,26 @@ struct MacTerminalPanel: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
                     ForEach(tabs.terminals) { terminal in
+                        let isSelected = terminal.agent == tabs.selectedTerminal
                         PanelTabChip(
                             title: terminal.agent.title,
                             systemImage: "terminal.fill",
-                            status: terminal.exited ? .red : .green,
-                            isSelected: !showsBrowser && terminal.agent == tabs.selectedTerminal,
+                            // The active agent lights up green (red once its session ended);
+                            // the others are grey: stopped until selected.
+                            status: !isSelected ? SwiftUI.Color.gray.opacity(0.5) : terminal.exited ? .red : .green,
+                            isSelected: isSelected,
+                            tint: terminal.exited ? .red : Self.activeGreen,
+                            help: isSelected ? "\(terminal.agent.title) (active)"
+                                : "Switch to \(terminal.agent.title): stops the active agent and resumes this one",
                             select: { tabs.selectTerminal(terminal.agent) },
                             close: nil)
                     }
-                    ForEach(tabs.visibleBrowsers) { browser in
-                        BrowserTabChip(
-                            browser: browser,
-                            isSelected: showsBrowser && browser.id == tabs.selectedBrowser,
-                            select: { tabs.selectBrowser(browser) },
-                            close: { tabs.closeBrowser(browser) })
-                        .contextMenu {
-                            Button("Close Tab") { tabs.closeBrowser(browser) }
-                            Button("Close Other Tabs") { tabs.closeOtherBrowsers(browser) }
-                                .disabled(tabs.visibleBrowsers.count < 2)
-                        }
-                    }
-                    Button { tabs.newBrowser() } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 11, weight: .semibold))
-                            .frame(width: 22, height: 22)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .help("New browser tab")
                 }
             }
-            if showsBrowser {
-                Button { tabs.currentBrowser.webView.reload() } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11))
-                }
-                .buttonStyle(.borderless)
-                .help("Reload the page")
-            } else {
-                // Speak to the agent on screen with LahLah Voice.
-                LahLahVoiceButton {
-                    if let terminal = tabs.currentTerminal {
-                        tabs.session(for: terminal).setActive(true, refocus: true)
-                    }
+            // Speak to the agent on screen with LahLah Voice.
+            LahLahVoiceButton {
+                if let terminal = tabs.currentTerminal {
+                    tabs.session(for: terminal).setActive(true, refocus: true)
                 }
             }
             Button {
@@ -407,6 +342,9 @@ private struct PanelTabChip: View {
     var systemImage: String
     var status: SwiftUI.Color? = nil
     var isSelected: Bool
+    /// Colour of the selected tab (text and background); default the app accent.
+    var tint: SwiftUI.Color = Theme.accent
+    var help: String? = nil
     var select: () -> Void
     var close: (() -> Void)?
     @State private var hovering = false
@@ -435,28 +373,15 @@ private struct PanelTabChip: View {
                 .help("Close tab")
             }
         }
-        .foregroundStyle(isSelected ? Theme.accent : .secondary)
+        .foregroundStyle(isSelected ? tint : .secondary)
         .padding(.leading, 8)
         .padding(.trailing, close == nil ? 8 : 4)
         .padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 6).fill(isSelected ? Theme.accent.opacity(0.14) : SwiftUI.Color.clear))
+        .background(RoundedRectangle(cornerRadius: 6).fill(isSelected ? tint.opacity(0.14) : SwiftUI.Color.clear))
         .contentShape(Rectangle())
         .onTapGesture(perform: select)
         .onHover { hovering = $0 }
-        .help(title)
-    }
-}
-
-/// A browser tab's chip, titled live from its page.
-private struct BrowserTabChip: View {
-    @ObservedObject var browser: AgentBrowser
-    var isSelected: Bool
-    var select: () -> Void
-    var close: (() -> Void)?
-
-    var body: some View {
-        PanelTabChip(title: browser.tabTitle, systemImage: "globe",
-                     isSelected: isSelected, select: select, close: close)
+        .help(help ?? title)
     }
 }
 
@@ -506,12 +431,11 @@ final class TerminalSession: NSObject, LocalProcessTerminalViewDelegate {
         super.init()
         let terminal = view
         terminal.processDelegate = self
-        // Route clicked links into the built-in browser instead of Safari.
+        // Route clicked links (local report pages to Planner's page window).
         linkRouter = LinkRoutingDelegate(base: terminal)
         terminal.terminalDelegate = linkRouter
         wheelMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak terminal] event in
             guard let terminal, event.window === terminal.window, !terminal.isHiddenOrHasHiddenAncestor,
-                  UserDefaults.standard.string(forKey: AgentBrowser.tabKey) != "browser",
                   terminal.bounds.contains(terminal.convert(event.locationInWindow, from: nil))
             else { return event }
             return terminal.handleWheel(event) ? nil : event
@@ -739,7 +663,7 @@ final class AgentTerminalView: LocalProcessTerminalView {
     }
 }
 
-/// Stands in as the terminal's delegate to open links in the built-in browser, and forwards
+/// Stands in as the terminal's delegate to route clicked links, and forwards
 /// everything else to the terminal view's own handling (input, resize, clipboard…).
 final class LinkRoutingDelegate: TerminalViewDelegate {
     weak var base: LocalProcessTerminalView?
@@ -748,8 +672,10 @@ final class LinkRoutingDelegate: TerminalViewDelegate {
     func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
         let fixed = link.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? link
         guard let url = URL(string: link) ?? URL(string: fixed) else { return }
-        if url.scheme == "http" || url.scheme == "https" || url.isFileURL {
-            Task { @MainActor in AgentPanelTabs.shared.currentBrowser.open(url) }
+        // Local HTML pages (agent reports) open in Planner's page window, where their Reply
+        // boxes work; web links and everything else go to the default browser / app.
+        if url.isFileURL, ["html", "htm"].contains(url.pathExtension.lowercased()) {
+            Task { @MainActor in AgentBrowser.shared.open(url, readAccess: HermesBridge.workspaceURL) }
         } else {
             NSWorkspace.shared.open(url)
         }

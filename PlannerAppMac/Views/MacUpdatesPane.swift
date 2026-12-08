@@ -4,13 +4,12 @@ import AppKit
 /// Sidebar ▸ Updates / Logs: the report pages the agents have published (the `reports/` folder and
 /// its `index.json`, plus the Mac-only HR pages), newest first, grouped by day. Updates holds only the
 /// briefs and weekly updates (`ReportPresentation.isUpdate`); Logs holds everything else, so checks,
-/// scans and monitors don't bury the briefs. Clicking one opens it in the agent panel's Browser tab.
+/// scans and monitors don't bury the briefs. Clicking one opens it in Planner's page window.
 struct MacUpdatesPane: View {
     enum Feed { case updates, logs }
     var feed: Feed = .updates
 
     @ObservedObject private var browser = AgentBrowser.shared
-    @AppStorage("hermesPanelVisible") private var panelVisible = true
     @State private var search = ""
     /// Past days start collapsed; the user's opens/closes are remembered for this session.
     @State private var toggledDays: Set<String> = []
@@ -101,7 +100,6 @@ struct MacUpdatesPane: View {
     private func row(_ report: AgentBrowser.Report) -> some View {
         let isOpen = browser.webView.url?.lastPathComponent == report.file
         return Button {
-            panelVisible = true
             browser.open(report: report)
         } label: {
             HStack(alignment: .top, spacing: 10) {
@@ -140,7 +138,7 @@ struct MacUpdatesPane: View {
                 }
                 Spacer(minLength: 6)
                 if isOpen {
-                    Image(systemName: "eye.fill").foregroundStyle(Theme.accent).help("Showing in the browser")
+                    Image(systemName: "eye.fill").foregroundStyle(Theme.accent).help("Showing in the page window")
                 } else {
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                 }
@@ -150,12 +148,12 @@ struct MacUpdatesPane: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button("Open in Browser Tab") { panelVisible = true; browser.open(report: report) }
+            Button("Open in Page Window") { browser.open(report: report) }
             Button("Open in Safari") {
                 NSWorkspace.shared.open(AgentBrowser.reportsURL.appendingPathComponent(report.file))
             }
             if let link = report.url, !link.isEmpty, let url = URL(string: link) {
-                Button("Open Published Artifact") { panelVisible = true; browser.open(url) }
+                Button("Open Published Artifact") { browser.open(url) }
             }
             Button("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([AgentBrowser.reportsURL.appendingPathComponent(report.file)])

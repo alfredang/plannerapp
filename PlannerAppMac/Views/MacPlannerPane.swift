@@ -228,8 +228,9 @@ struct MacPlannerPane: View {
     private var title: String {
         switch selection {
         case .category(let c): return c.title
-        case .userList:        return currentList?.name ?? "List"
-        case .digitalStaff(let id): return currentAgent?.displayName ?? id.capitalized
+        case .userList:        return currentAgent.flatMap { AgentRoster.staffIDs.contains($0.id) ? $0.fullName : nil }
+                                   ?? currentList?.name ?? "List"
+        case .digitalStaff(let id): return currentAgent?.fullName ?? id.capitalized
         }
     }
 

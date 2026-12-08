@@ -403,7 +403,7 @@ enum HermesBridge {
             return "OK: renamed list “\(name)” to “\(newName)”"
 
         case "browse":
-            // Opens a page in the agent panel's built-in browser: file=<name> from reports/,
+            // Opens a page in Planner's page window: file=<name> from reports/,
             // or url=<http(s) URL or absolute file path>.
             let target: URL
             if let file = params["file"], !file.isEmpty {
@@ -424,8 +424,8 @@ enum HermesBridge {
             } else {
                 return "ERROR: missing file or url"
             }
-            Task { @MainActor in AgentPanelTabs.shared.currentBrowser.open(target) }
-            return "OK: opened \(target.isFileURL ? target.lastPathComponent : target.absoluteString) in Planner's browser"
+            Task { @MainActor in AgentBrowser.shared.open(target, readAccess: target.isFileURL ? HermesBridge.workspaceURL : nil) }
+            return "OK: opened \(target.isFileURL ? target.lastPathComponent : target.absoluteString) in Planner's page window"
 
         case "orderlists":
             // names=A,B,C — sibling lists (same parent) in the order wanted. Siblings not
@@ -759,7 +759,7 @@ enum HermesBridge {
 
     **Content is a page, not a to-do.** A client overview, a project brief, a research write-up —
     any HTML report that is something to *read* rather than something to *do* — is
-    `kind=page`. Pages show in their list and under Pages, open in Planner's browser when
+    `kind=page`. Pages show in their list and under Pages, open in Planner's page window when
     clicked, and are never checked off, archived as done, prioritised or pinned as work.
     Never file a page as a Critical to-do to make it visible: it is always visible. Adding a
     page whose list already has one with that title updates it (no duplicates), e.g.
@@ -778,12 +778,12 @@ enum HermesBridge {
     | Set notes | `planner://note?id=ab12cd34&notes=…` |
     | Assign | `planner://assign?title=Setup%20exams&to=Ngooi` (empty `to` unassigns) |
     | Meeting link (appointments) | `planner://link?id=ab12cd34&url=meet.google.com/abc-defg-hij` (empty `url` removes it; `add` also takes `link=`) |
-    | Page link (pages, to-dos) | `planner://link?id=ab12cd34&url=2026-10-30-acme-overview.html` — clicking the item on the Mac then opens that page in Planner's browser (Edit… is in its right-click menu). `url` = a report in `reports/` (bare `<file>.html` or `reports/<file>.html`), an absolute file path, or an https URL; empty removes it. `planner://page?id=…&url=…` does the same for any item; `add` takes `page=` (or `link=` on a page or to-do). Shown as `pageLink` in the snapshot. |
+    | Page link (pages, to-dos) | `planner://link?id=ab12cd34&url=2026-10-30-acme-overview.html` — clicking the item on the Mac then opens that page in Planner's page window (Edit… is in its right-click menu). `url` = a report in `reports/` (bare `<file>.html` or `reports/<file>.html`), an absolute file path, or an https URL; empty removes it. `planner://page?id=…&url=…` does the same for any item; `add` takes `page=` (or `link=` on a page or to-do). Shown as `pageLink` in the snapshot. |
     | Priority (to-dos) | `planner://priority?id=ab12cd34&level=high` (`critical`, `high`, `medium`, `low`; Critical/High auto-pin) |
     | New list | `planner://newlist?name=Errands` (optional `parent=Clients` nests it as a sub-list, and moves it there if it already exists; refused if more than one list has either name) |
     | Rename list | `planner://renamelist?name=Errands&to=Chores` (items and sub-lists are kept; refused if another list already has that name) |
     | Reorder lists | `planner://orderlists?names=Alfred,Projects,Clients` — lists sharing one parent (or all top-level), in the order wanted; unnamed siblings follow in their current order. Sub-lists move with their parent. One call per level. |
-    | Show a page | `planner://browse?file=2026-10-09-oracle.html` opens a report from `reports/` in Planner's built-in browser (next to this terminal); `planner://browse?url=https://…` opens any web page or absolute file path |
+    | Show a page | `planner://browse?file=2026-10-09-oracle.html` opens a report from `reports/` in Planner's page window; `planner://browse?url=https://…` opens any web page or absolute file path |
     | ATO status | `planner://atostatus?list=ACME%20PTE%20LTD&status=ongoing` (`successful`, `ongoing`, `rejected`, `none`), only for lists under ATO PROJECTS, SWDA ATO PROJECTS or IBF ATO PROJECTS; colours the folder green, brown or red. Set `successful` or `rejected` only once the outcome is confirmed |
     | Delete list | `planner://deletelist?name=Errands` — **disabled by default, see below** |
 
@@ -830,12 +830,12 @@ enum HermesBridge {
     * **Never** store passwords, API keys, tokens or other secrets. Don't copy what's already
       in `planner-state.json` (items and lists) — memory is for what the planner can't hold.
 
-    ## Reports (built-in browser)
+    ## Reports (page window)
 
     Save report pages as self-contained HTML in `reports/` next to this file
     (`reports/<yyyy-MM-dd>-<agent>.html`) and list them newest-first in `reports/index.json`:
     `[{"file":"2026-10-09-oracle.html","title":"Oracle CEO Review","agent":"Oracle","date":"2026-10-09","summary":"one line","url":"https://claude.ai/artifact/… (optional)"}]`.
-    Planner's Browser tab lists them automatically; use `browse` to bring one up.
+    Planner's Updates and page window list them automatically; use `browse` to bring one up.
 
     ## Project boards
 

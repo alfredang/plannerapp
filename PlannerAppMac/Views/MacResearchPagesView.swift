@@ -95,7 +95,7 @@ struct MacResearchPagesView: View {
                     .disabled(researcher.status(of: item) == .researching)
             }
             if ItemPageViewer.pageURL(for: item) != nil {
-                Button("Open in Browser Tab") { ItemPageViewer.open(item) }
+                Button("Open in Page Window") { ItemPageViewer.open(item) }
             }
             Button("Edit…") { onEdit(item) }
             if item.isGoal {
@@ -202,7 +202,7 @@ private struct ResearchPageWebView: NSViewRepresentable {
         let key = url.absoluteString + (modified.map { " \($0.timeIntervalSince1970)" } ?? "")
         guard context.coordinator.loaded != key else { return }
         context.coordinator.loaded = key
-        // Links stay under the workspace, like the Browser tab's item pages.
+        // Links stay under the workspace, like the page window's item pages.
         browser.open(url, readAccess: url.isFileURL ? HermesBridge.workspaceURL : nil)
     }
 }

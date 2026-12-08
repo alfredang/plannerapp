@@ -116,8 +116,16 @@ struct MacRootView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     /// Planner opens on Updates (today's reports, Morning Brief first).
-    @State private var selection: SidebarSelection = .category(.updates)
+    /// Planner opens on the Calendar (owner's choice, 8 Dec 2026).
+    @State private var selection: SidebarSelection = .category(.calendar)
     @State private var staffRoster: [String: AgentProfile] = [:]
+
+    /// The staff agent a Digital Workforce sub-list stands for, matched by name like the pane does.
+    private func staffAgent(for list: PlannerList) -> AgentProfile? {
+        guard let parent = list.parent, parent.name.caseInsensitiveCompare("Digital Workforce") == .orderedSame,
+              let agent = staffRoster[list.name.lowercased()], AgentRoster.staffIDs.contains(agent.id) else { return nil }
+        return agent
+    }
     @State private var showingNewList = false
     @State private var newListName = ""
     /// When set, the New List alert creates a sub-list under this parent.
@@ -283,8 +291,8 @@ struct MacRootView: View {
                         } label: {
                             Image(systemName: "terminal")
                         }
-                        .help(hermesVisible ? "Hide the Hermes agent panel (⌥⌘T)" : "Show the Hermes agent panel (⌥⌘T)")
-                        .accessibilityLabel("Toggle Hermes agent panel")
+                        .help(hermesVisible ? "Hide the agent panel (⌥⌘T)" : "Show the agent panel (⌥⌘T)")
+                        .accessibilityLabel("Toggle agent panel")
                     }
                 }
         }
@@ -297,7 +305,7 @@ struct MacRootView: View {
         .onChange(of: lists.count) {
             // If the selected user list was deleted (locally or via sync), fall back to Updates.
             if case .userList(let id) = selection, !lists.contains(where: { $0.id == id }) {
-                selection = .category(.updates)
+                selection = .category(.calendar)
             }
         }
         // Hermes agent bridge: keep the workspace + JSON snapshot current, and execute the
@@ -308,9 +316,9 @@ struct MacRootView: View {
             staffRoster = AgentRoster.load()
             PowerSettings.registerLoginItemOnce()
             HermesBridge.prepareWorkspace()
-            // All four agents run from launch, so each is ready (and listening) even
+            // Only the agent in front runs (the others start when selected), ready even
             // before the panel is opened.
-            AgentPanelTabs.shared.startAll()
+            AgentPanelTabs.shared.startSelected()
             // One-time repair for items captured inside someone's list before the capture
             // bar filled in "Assign to". Runs at launch rather than behind a button so it
             // can't be missed; the flag keeps it to a single pass.
@@ -446,8 +454,7 @@ struct MacRootView: View {
             let allRows = ListHierarchy.rows(lists, collapsed: collapsed)
             // Strategy, Workforce, Schedule, Projects, Tasks, Content, Logs, then the user's own lists.
             Section("Strategy") {
-                // The agents' reports (Morning Brief etc.), opened in the Browser tab. First row
-                // and the page Planner opens on.
+                // The agents' reports (Morning Brief etc.), opened in the page window. First row.
                 Label(SidebarItem.updates.title, systemImage: SidebarItem.updates.symbol)
                     .badge(todaysUpdates)
                     .tag(SidebarSelection.category(.updates))
@@ -655,6 +662,9 @@ struct MacRootView: View {
                 }
                 .help("ATO application: \(status.title)")
                 .accessibilityLabel("\(list.name), ATO application \(status.title)")
+            } else if let agent = staffAgent(for: list) {
+                // A staff agent's list shows "Atlas CSO"; the list itself stays "Atlas".
+                Label(agent.fullName, systemImage: "folder")
             } else {
                 Label(list.name, systemImage: "folder")
             }
@@ -859,7 +869,7 @@ struct MacRootView: View {
             let listed = Set((row.list.children ?? []).map { $0.name.lowercased() })
             ForEach(AgentRoster.staffIDs.filter { !listed.contains($0) }, id: \.self) { id in
                 if let agent = staffRoster[id] {
-                    Label(agent.displayName, systemImage: "person.crop.circle")
+                    Label(agent.fullName, systemImage: "person.crop.circle")
                         .padding(.leading, CGFloat(depth + 1) * 28)
                         .tag(SidebarSelection.digitalStaff(id))
                         .accessibilityLabel("Chat with \(agent.displayName)")

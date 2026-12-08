@@ -95,7 +95,7 @@ final class UpdatesSync {
 
     // MARK: Replies
 
-    /// A reply typed in the Mac's browser tab.
+    /// A reply typed in the Mac's page window.
     func addReply(page: String, item: String, text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let context, !trimmed.isEmpty else { return }
