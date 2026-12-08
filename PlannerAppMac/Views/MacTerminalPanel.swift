@@ -14,6 +14,14 @@ enum TerminalAgent: String, CaseIterable, Identifiable {
     static let claudeModel = "sonnet"
     static let codexModel = "gpt-6.1-terra"
 
+    /// OpenClaw session for this run of Planner (e.g. "planner-20261208-0941").
+    static let openclawSession: String = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyyMMdd-HHmmss"
+        return "planner-" + f.string(from: Date())
+    }()
+
     var title: String {
         switch self {
         case .claude:   return "Claude Code"
@@ -45,13 +53,15 @@ enum TerminalAgent: String, CaseIterable, Identifiable {
         case .hermes:
             let skillInstalled = FileManager.default.fileExists(atPath: HermesBridge.hermesSkillURL.path)
             return skillInstalled ? " chat -s \(HermesBridge.hermesSkillName)" : " chat"
-        case .openclaw: return " tui"   // bare `openclaw` only prints its help
+        // Bare `openclaw` only prints its help. Its TUI rejoins the session it's given, so each
+        // Planner launch gets its own key: a fresh conversation, kept for the rest of the run.
+        case .openclaw: return " tui --session \(TerminalAgent.openclawSession)"
         }
     }
 
     /// How a relaunch picks the workspace's last conversation back up: a shell test that's
     /// true when there is one (run in the workspace), and the full arguments that resume it.
-    /// OpenClaw needs none — its TUI always reconnects to the gateway's "main" session.
+    /// OpenClaw needs none — its TUI reconnects to this run's session key.
     var resume: (test: String, arguments: String)? {
         switch self {
         case .claude:
@@ -90,7 +100,9 @@ enum TerminalAgent: String, CaseIterable, Identifiable {
 }
 
 /// The agent panel's tabs: one per agent. Only the agent in front runs: selecting another tab
-/// stops the current one and starts (resumes) the chosen one, so one agent is active at a time.
+/// stops the current one and starts the chosen one, so one agent is active at a time. Each
+/// agent's first start after Planner launches is a new session (owner's choice, 8 Dec 2026);
+/// coming back to it later in the same run resumes that session.
 /// Terminal processes live here in `TerminalSession`s, not in the SwiftUI views, so hiding the
 /// panel or switching it between docked and overlay never restarts the agent.
 @MainActor
@@ -102,8 +114,9 @@ final class AgentPanelTabs: ObservableObject {
         var id: TerminalAgent { agent }
         /// Bumping it replaces the tab's session, i.e. relaunches its process.
         var runID = UUID()
-        /// Whether the next launch picks the last conversation back up.
-        var resume = true
+        /// Whether the next launch picks the last conversation back up. False until the
+        /// agent has run once in this launch of Planner: every launch starts fresh.
+        var resume = false
         var exited = false
     }
 
@@ -113,6 +126,9 @@ final class AgentPanelTabs: ObservableObject {
 
     /// The running terminal (at most one: the selected agent's).
     private var sessions: [TerminalAgent: TerminalSession] = [:]
+
+    /// Agents started at least once since Planner launched: only these resume.
+    private var startedThisRun: Set<TerminalAgent> = []
 
     var currentTerminal: TerminalTab? { terminals.first { $0.agent == selectedTerminal } }
 
@@ -136,6 +152,7 @@ final class AgentPanelTabs: ObservableObject {
             self?.markExited(agent)
         }
         sessions[agent] = session
+        startedThisRun.insert(agent)
         return session
     }
 
@@ -151,13 +168,14 @@ final class AgentPanelTabs: ObservableObject {
     }
 
     /// Brings an agent to the front: the agent that was active is stopped (its conversation
-    /// is saved by the CLI and resumed next time it is selected), and this one starts.
+    /// is saved by the CLI and resumed next time it is selected), and this one starts: on its
+    /// last conversation if it already ran in this launch, else a new one.
     func selectTerminal(_ agent: TerminalAgent) {
         guard agent != selectedTerminal else { return }
         deactivate(selectedTerminal)
         selectedTerminal = agent
         if let index = terminals.firstIndex(where: { $0.agent == agent }), sessions[agent] == nil {
-            terminals[index].resume = true
+            terminals[index].resume = startedThisRun.contains(agent)
             terminals[index].exited = false
             terminals[index].runID = UUID()
         }

@@ -152,9 +152,9 @@ all synced across your iPhone and Mac through your personal iCloud, with full un
 - 🤖 **Agent terminal (Mac)** — a collapsible right-hand panel (⌥⌘T) embeds real terminals
   ([SwiftTerm](https://github.com/migueldeicaza/SwiftTerm)) with one tab per agent —
   **Claude Code, Codex, [Hermes Agent](https://hermes-agent.nousresearch.com) and OpenClaw**.
-  One agent is active at a time: its tab lights up green and the others are grey. Selecting
-  another tab stops the active agent and resumes the chosen one's previous session, so nothing
-  is lost. Claude Code is the default and runs the latest Sonnet; Codex runs the latest Terra
+  One agent is active at a time: its tab lights up green and the others are grey. Every launch
+  of Planner starts each agent on a new session; selecting another tab stops the active agent,
+  and coming back to one later resumes the session it had. Claude Code is the default and runs the latest Sonnet; Codex runs the latest Terra
   model. Each tab has **New Session** and **History** buttons. Ask an agent in plain language —
   *"add buy milk tomorrow"*, *"move the n8n task to AI-LMS-TMS"*, *"mark it done"* — and it
   edits your planner through a local command bridge (a file inbox the open window answers),

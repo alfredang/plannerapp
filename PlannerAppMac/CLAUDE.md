@@ -56,7 +56,7 @@ the workspace `memory/` folder.
   - Sharing another iOS view means adding it to the `PlannerAppMac` sources in `project.yml`.
 - `PRODUCT_NAME: Planner` → the app is `Planner.app`, binary `Contents/MacOS/Planner`.
 - Bundle id `com.tertiaryinfotech.plannerapp` (same as iOS), team `GU9WTSTX9M`, macOS 14+.
-- Mac overrides `CURRENT_PROJECT_VERSION` (currently "66") separately from the iOS base value;
+- Mac overrides `CURRENT_PROJECT_VERSION` (currently "67") separately from the iOS base value;
   `MARKETING_VERSION` is shared.
 - SwiftTerm is pinned `exactVersion: 1.11.2` — 1.12+ needs the Xcode Metal toolchain. Don't bump.
 
@@ -90,7 +90,9 @@ the workspace `memory/` folder.
 - `Views/MacTerminalPanel.swift` — right-hand agent panel (⌥⌘T, `hermesPanelVisible`):
   SwiftTerm tabs for `TerminalAgent` = claude / codex / hermes / openclaw (front tab in
   `terminalAgent` AppStorage, default Claude Code). **One agent runs at a time:** `startSelected()` at launch starts
-  the front one; `selectTerminal` stops the active agent and resumes the chosen one. Models are
+  the front one; `selectTerminal` stops the active agent and starts the chosen one. Each agent's first start
+  after Planner launches is a new session (no `--continue`/`resume`; OpenClaw gets a per-launch
+  `--session planner-<time>` key); returning to it later in the same run resumes it. Models are
   fixed per session: Claude Code `--model sonnet` (latest Sonnet), Codex `-m gpt-6.1-terra`
   (`TerminalAgent.claudeModel` / `codexModel`). The panel has no browser: `MacBrowserPanel.swift`
   is the separate page window (`PageWindow`, `AgentBrowser.shared`) where reports
